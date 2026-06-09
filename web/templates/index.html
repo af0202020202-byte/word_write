@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Word Write Agent</title>
+<style>
+  :root {
+    --bg: #1a1b26; --surface: #24253a; --border: #363854;
+    --text: #c9d1d9; --text-dim: #8b8fa3; --accent: #7aa2f7;
+    --green: #9ece6a; --red: #f7768e; --yellow: #e0af68;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 20px; }
+
+  /* ── Header ── */
+  header { border-bottom: 1px solid var(--border); padding: 16px 0; margin-bottom: 20px; display: flex; align-items: center; gap: 16px; }
+  header h1 { font-size: 20px; font-weight: 600; color: var(--accent); }
+  header span { font-size: 13px; color: var(--text-dim); }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 4px; margin-bottom: 20px; background: var(--surface); border-radius: 8px; padding: 4px; }
+  .tab-btn { flex: 1; padding: 10px 16px; border: none; background: transparent; color: var(--text-dim); cursor: pointer; font-size: 14px; border-radius: 6px; transition: all .2s; }
+  .tab-btn:hover { color: var(--text); background: rgba(255,255,255,.05); }
+  .tab-btn.active { color: #fff; background: var(--accent); font-weight: 500; }
+
+  /* ── Panels ── */
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+
+  /* ── Form ── */
+  label { display: block; font-size: 13px; color: var(--text-dim); margin-bottom: 6px; }
+  textarea, input[type=text], select { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; color: var(--text); font-size: 14px; outline: none; transition: border .2s; }
+  textarea:focus, input:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 100px; font-family: inherit; }
+  input[type=file] { display: block; }
+
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; transition: all .2s; font-weight: 500; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-ghost:hover { border-color: var(--text); }
+  .btn-group { display: flex; gap: 8px; margin-top: 12px; }
+
+  /* ── Upload drop zone ── */
+  .drop-zone { border: 2px dashed var(--border); border-radius: 8px; padding: 40px 20px; text-align: center; cursor: pointer; transition: all .2s; }
+  .drop-zone.dragover { border-color: var(--accent); background: rgba(122,162,247,.08); }
+  .drop-zone p { color: var(--text-dim); font-size: 14px; margin-bottom: 8px; }
+  .drop-zone .hint { font-size: 12px; color: var(--text-dim); }
+
+  /* ── File list ── */
+  .file-list { list-style: none; }
+  .file-list li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .file-list li:last-child { border: none; }
+  .file-list .tag { font-size: 11px; padding: 2px 8px; border-radius: 4px; background: var(--bg); color: var(--text-dim); }
+
+  /* ── Plan tree ── */
+  .plan-section { padding: 10px 12px; border-left: 3px solid var(--accent); margin: 8px 0; background: var(--bg); border-radius: 0 6px 6px 0; }
+  .plan-section .title { font-weight: 500; }
+  .plan-section .meta { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+  .plan-section .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 4px; margin-left: 6px; }
+  .badge-search { background: rgba(224,175,104,.15); color: var(--yellow); }
+  .badge-image { background: rgba(158,206,106,.15); color: var(--green); }
+
+  /* ── History table ── */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  th { color: var(--text-dim); font-weight: 500; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+
+  .status-ok { color: var(--green); }
+  .status-err { color: var(--red); }
+  .loading { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .6s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 20px; font-size: 13px; box-shadow: 0 4px 20px rgba(0,0,0,.4); display: none; }
+  .toast.show { display: block; }
+
+  .section-detail { margin: 4px 0; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .section-detail:last-child { border: none; }
+  .hl { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Word Write Agent</h1>
+    <span>Planner + Renderer Pipeline</span>
+  </header>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('upload')">📁 上传</button>
+    <button class="tab-btn" onclick="switchTab('planner')">📋 规划</button>
+    <button class="tab-btn" onclick="switchTab('render')">📄 生成</button>
+    <button class="tab-btn" onclick="switchTab('history')">📜 历史</button>
+  </div>
+
+  <!-- ==================== Panel: Upload ==================== -->
+  <div id="panel-upload" class="panel active">
+
+    <div class="card">
+      <label>上传参考文档（.doc / .docx / .txt / .md）</label>
+      <div class="drop-zone" id="docDrop" onclick="document.getElementById('docInput').click()">
+        <p>拖拽或点击选择文档</p>
+        <span class="hint">支持 .doc .docx .txt .md</span>
+      </div>
+      <input type="file" id="docInput" accept=".doc,.docx,.txt,.md" style="display:none" onchange="uploadDoc(this)">
+      <div id="docResult" class="file-list" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <label>上传图片（供文档配图）</label>
+      <div class="drop-zone" id="imgDrop" onclick="document.getElementById('imgInput').click()">
+        <p>拖拽或点击选择图片</p>
+        <span class="hint">支持 .png .jpg .jpeg .gif .bmp .webp</span>
+      </div>
+      <input type="file" id="imgInput" accept="image/*" style="display:none" onchange="uploadImg(this)">
+      <div id="imgResult" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <label>已上传文件</label>
+        <div class="btn-group" style="margin-top:0">
+          <button class="btn btn-ghost" onclick="refreshFiles()" style="padding:4px 12px">刷新</button>
+          <button class="btn btn-danger" onclick="cleanupUploads()" style="padding:4px 12px">清理</button>
+        </div>
+      </div>
+      <ul class="file-list" id="fileList"><li style="color:var(--text-dim)">加载中...</li></ul>
+    </div>
+  </div>
+
+  <!-- ==================== Panel: Planner ==================== -->
+  <div id="panel-planner" class="panel">
+    <div class="card">
+      <label for="reqInput">文档需求描述</label>
+      <textarea id="reqInput" placeholder="例如：写一份关于2026年AI Agent发展趋势的分析报告，面向技术管理者..."></textarea>
+      <div class="btn-group">
+        <button class="btn btn-primary" id="planBtn" onclick="runPlanner()">🚀 生成规划</button>
+      </div>
+    </div>
+    <div id="planResult"></div>
+  </div>
+
+  <!-- ==================== Panel: Render ==================== -->
+  <div id="panel-render" class="panel">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <label>当前规划预览</label>
+        <button class="btn btn-ghost" onclick="loadPlanPreview()" style="padding:4px 12px">刷新</button>
+      </div>
+      <div id="planPreview" style="margin-top:8px;color:var(--text-dim)">暂无规划，请先在「规划」标签页生成。</div>
+    </div>
+    <div class="card">
+      <label for="docFilename">自定义文件名（可选）</label>
+      <input type="text" id="docFilename" placeholder="留空自动使用文档标题">
+      <label style="margin-top:12px">
+        <input type="checkbox" id="useDocxTpl" style="width:auto;margin-right:6px" checked>
+        使用 docxtpl 模板渲染
+      </label>
+      <label for="templateSelect" style="margin-top:12px">数据库模板</label>
+      <select id="templateSelect"></select>
+      <div class="btn-group">
+        <input type="file" id="templateFile" accept=".doc,.docx" style="display:none" onchange="uploadTemplate(this)">
+        <button class="btn btn-ghost" onclick="document.getElementById('templateFile').click()">上传模板</button>
+        <button class="btn btn-ghost" onclick="loadTemplates()">刷新模板</button>
+      </div>
+      <label for="templatePath" style="margin-top:12px">模板路径（docxtpl 可选）</label>
+      <input type="text" id="templatePath" placeholder="可选：手动路径会优先于默认模板">
+      <div class="btn-group">
+        <button class="btn btn-primary" id="renderBtn" onclick="runRenderer()">📄 生成 Word 文档</button>
+      </div>
+    </div>
+    <div id="renderResult"></div>
+  </div>
+
+  <!-- ==================== Panel: History ==================== -->
+  <div id="panel-history" class="panel">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <label>历史工作记录</label>
+        <button class="btn btn-ghost" onclick="loadHistory()" style="padding:4px 12px">刷新</button>
+      </div>
+      <div id="historyContent" style="margin-top:8px;color:var(--text-dim)">加载中...</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Tab switching ──
+function switchTab(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  document.querySelector(`.tab-btn[onclick*='${name}']`).classList.add('active');
+  if (name === 'render') loadPlanPreview();
+  if (name === 'history') loadHistory();
+}
+
+// ── Toast ──
+function toast(msg, ok = true) {
+  const el = document.getElementById('toast');
+  el.textContent = (ok ? '✅ ' : '❌ ') + msg;
+  el.className = 'toast show';
+  setTimeout(() => el.className = 'toast', 3000);
+}
+
+// ── Drag-and-drop ──
+['docDrop', 'imgDrop'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('dragover'); });
+  el.addEventListener('dragleave', () => el.classList.remove('dragover'));
+  el.addEventListener('drop', e => {
+    e.preventDefault();
+    el.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    if (id === 'docDrop') doUploadDoc(file);
+    else doUploadImg(file);
+  });
+});
+
+// ── Upload document ──
+function uploadDoc(input) {
+  if (input.files[0]) { doUploadDoc(input.files[0]); input.value = ''; }
+}
+async function fetchWithTimeout(url, options = {}, timeoutMs = 90000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function doUploadDoc(file) {
+  const form = new FormData(); form.append('file', file);
+  document.getElementById('docResult').innerHTML = '<span class="loading"></span> 上传中...';
+  try {
+    const res = await fetchWithTimeout('/api/upload/document', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) { toast(data.detail || '上传失败', false); return; }
+    let html = `<li><span class="tag">文档</span> ${data.filename}${data.rag_indexed ? ' <span class="badge badge-image" style="font-size:11px">📚 RAG已索引</span>' : ''}</li>`;
+    data.sections.forEach(s => {
+      html += `<div class="section-detail">${'  '.repeat(s.level-1)}[L${s.level}] ${s.title} <span class="hl">${s.content_preview.slice(0,60)}...</span></div>`;
+    });
+    document.getElementById('docResult').innerHTML = '<ul class="file-list">' + html + '</ul>';
+    toast(`上传成功: ${data.filename}`);
+    refreshFiles();
+  } catch(e) {
+    const msg = e.name === 'AbortError' ? '上传超时，请稍后重试或改用本地地址上传' : e.message;
+    toast('上传失败: ' + msg, false);
+    document.getElementById('docResult').innerHTML = '';
+  }
+}
+
+// ── Upload image ──
+function uploadImg(input) {
+  if (input.files[0]) { doUploadImg(input.files[0]); input.value = ''; }
+}
+async function doUploadImg(file) {
+  const form = new FormData(); form.append('file', file);
+  const el = document.getElementById('imgResult');
+  el.innerHTML = '<span class="loading"></span> 上传中...';
+  try {
+    const res = await fetchWithTimeout('/api/upload/image', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) { toast(data.detail || '上传失败', false); el.innerHTML = ''; return; }
+    el.innerHTML = `<span class="tag">图片</span> ${data.filename} 上传成功`;
+    toast(`图片已上传: ${data.filename}`);
+    refreshFiles();
+  } catch(e) {
+    const msg = e.name === 'AbortError' ? '上传超时，请稍后重试或改用本地地址上传' : e.message;
+    toast('上传失败: ' + msg, false);
+    el.innerHTML = '';
+  }
+}
+
+// ── Refresh files ──
+async function refreshFiles() {
+  const el = document.getElementById('fileList');
+  try {
+    const res = await fetch('/api/files');
+    const data = await res.json();
+    let html = '';
+    data.files.forEach(f => html += `<li><span class="tag">文档</span> ${f.name}</li>`);
+    data.images.forEach(f => html += `<li><span class="tag">图片</span> ${f.name} <img src="data:image/png;base64,${' '.replace(/ /g,'')}" style="display:none"></li>`);
+    if (!html) html = '<li style="color:var(--text-dim)">暂无文件</li>';
+    el.innerHTML = html;
+  } catch(e) { el.innerHTML = '<li style="color:var(--red)">加载失败</li>'; }
+}
+
+async function cleanupUploads() {
+  try {
+    const res = await fetch('/api/uploads/cleanup', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) { toast(data.detail || '清理失败', false); return; }
+    const docs = data.cleanup.documents.length;
+    const images = data.cleanup.images.length;
+    toast(`已清理上传文件：文档 ${docs} 个，图片 ${images} 张`);
+    document.getElementById('docResult').innerHTML = '';
+    document.getElementById('imgResult').innerHTML = '';
+    refreshFiles();
+  } catch(e) { toast('清理失败: ' + e.message, false); }
+}
+
+// ── Planner ──
+async function runPlanner() {
+  const input = document.getElementById('reqInput').value.trim();
+  if (!input) { toast('请输入文档需求', false); return; }
+
+  const btn = document.getElementById('planBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="loading"></span> 生成中...';
+  document.getElementById('planResult').innerHTML = '';
+
+  try {
+    const res = await fetch('/api/planner', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ user_input: input }),
+    });
+    const data = await res.json();
+    if (!res.ok) { toast(data.detail || '规划失败', false); return; }
+
+    renderPlan(data.plan);
+    toast('规划生成完成');
+    document.querySelector('.tab-btn[onclick*="render"]').click();
+  } catch(e) { toast('规划失败: ' + e.message, false); }
+  finally { btn.disabled = false; btn.innerHTML = '🚀 生成规划'; }
+}
+
+function renderPlan(plan) {
+  const el = document.getElementById('planResult');
+  let html = `<div class="card">
+    <div style="margin-bottom:12px">
+      <strong style="font-size:16px">${plan.title}</strong><br>
+      <span style="color:var(--text-dim);font-size:13px">
+        目的: ${plan.purpose} | 读者: ${plan.target_audience} | 风格: ${plan.overall_style}
+      </span>
+    </div>`;
+  plan.sections.forEach((s, i) => {
+    const indent = (s.level - 1) * 16;
+    html += `<div class="plan-section" style="margin-left:${indent}px">
+      <div class="title">${i+1}. ${s.title}</div>
+      <div class="meta">${s.content_outline.slice(0,100)}</div>
+      <div class="meta">
+        ${s.needs_search ? '<span class="badge badge-search">🔍搜索</span>' : ''}
+        ${s.image_count > 0 ? '<span class="badge badge-image">🖼配图×' + s.image_count + '</span>' : ''}
+        级别 L${s.level}
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+// ── Plan preview (render tab) ──
+async function loadPlanPreview() {
+  const el = document.getElementById('planPreview');
+  try {
+    const res = await fetch('/api/plan');
+    const data = await res.json();
+    if (!data.success) { el.innerHTML = '<span style="color:var(--text-dim)">暂无规划，请先在「规划」标签页生成。</span>'; return; }
+    const p = data.plan;
+    let html = `<strong>${p.title}</strong> (${p.sections.length} 节)<br><span style="color:var(--text-dim);font-size:12px">${p.purpose}</span>`;
+    html += '<ul class="file-list" style="margin-top:8px">';
+    p.sections.forEach(s => {
+      html += `<li style="font-size:12px;padding:4px 0">${'　'.repeat(s.level-1)}[L${s.level}] ${s.title}</li>`;
+    });
+    html += '</ul>';
+    el.innerHTML = html;
+  } catch(e) { el.innerHTML = '<span style="color:var(--red)">加载失败</span>'; }
+}
+
+// ── Renderer ──
+async function loadTemplates() {
+  const select = document.getElementById('templateSelect');
+  if (!select) return;
+  try {
+    const res = await fetch('/api/templates');
+    const data = await res.json();
+    const templates = data.templates || [];
+    let html = '<option value="">使用默认模板</option>';
+    templates.forEach(t => {
+      const label = `${t.name}${t.is_default ? '（默认）' : ''}`;
+      html += `<option value="${t.id}" ${t.is_default ? 'selected' : ''}>${label}</option>`;
+    });
+    select.innerHTML = html;
+  } catch(e) {
+    select.innerHTML = '<option value="">模板加载失败</option>';
+  }
+}
+
+async function uploadTemplate(input) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  const name = window.prompt('模板名称', file.name.replace(/\.docx$/i, ''));
+  if (!name) return;
+  const form = new FormData();
+  form.append('file', file);
+  form.append('name', name);
+  try {
+    const res = await fetch('/api/templates/upload', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) { toast(data.detail || '模板上传失败', false); return; }
+    toast(`模板已保存: ${data.template.name}`);
+    await loadTemplates();
+    document.getElementById('templateSelect').value = data.template.id;
+  } catch(e) {
+    toast('模板上传失败: ' + e.message, false);
+  }
+}
+
+async function runRenderer() {
+  const btn = document.getElementById('renderBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="loading"></span> 提交中...';
+  document.getElementById('renderResult').innerHTML = '';
+
+  try {
+    const filename = document.getElementById('docFilename').value.trim() || null;
+    const use_docxtpl = document.getElementById('useDocxTpl').checked;
+    const template_path = document.getElementById('templatePath').value.trim() || null;
+    const template_id = template_path ? null : (document.getElementById('templateSelect').value || null);
+    const res = await fetch('/api/renderer', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ filename, use_docxtpl, template_id, template_path, cleanup_uploads: true }),
+    });
+    const data = await res.json();
+    if (!res.ok) { toast(data.detail || '生成失败', false); return; }
+    if (data.job_id) {
+      document.getElementById('renderResult').innerHTML = `
+        <div class="card">
+          <div style="font-size:15px;font-weight:500"><span class="loading"></span> 文档正在后台生成</div>
+          <p id="renderJobStatus" style="margin:8px 0;font-size:13px;color:var(--text-dim)">任务已提交，请保持页面打开。</p>
+        </div>`;
+      await pollRenderJob(data.job_id);
+      return;
+    }
+
+    showRenderSuccess(data);
+  } catch(e) { toast('生成失败: ' + e.message, false); }
+  finally { btn.disabled = false; btn.innerHTML = '📄 生成 Word 文档'; }
+}
+
+async function pollRenderJob(jobId) {
+  const statusEl = document.getElementById('renderJobStatus');
+  while (true) {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    const res = await fetch(`/api/renderer/jobs/${jobId}`);
+    const data = await res.json();
+    if (!res.ok) { toast(data.detail || '查询任务失败', false); return; }
+
+    if (statusEl) {
+      const elapsed = data.elapsed_seconds ? `，耗时 ${data.elapsed_seconds}s` : '';
+      statusEl.textContent = `${data.message || data.status}${elapsed}`;
+    }
+
+    if (data.status === 'done') {
+      showRenderSuccess(data);
+      toast('文档生成成功');
+      refreshFiles();
+      return;
+    }
+    if (data.status === 'error') {
+      toast(data.message || '生成失败', false);
+      document.getElementById('renderResult').innerHTML = `
+        <div class="card" style="border-color:var(--red)">
+          <div style="font-size:15px;font-weight:500;color:var(--red)">生成失败</div>
+          <p style="margin:8px 0;font-size:13px">${data.message || '未知错误'}</p>
+        </div>`;
+      return;
+    }
+  }
+}
+
+function showRenderSuccess(data) {
+  const cleanup = data.cleanup || { documents: [], images: [] };
+  document.getElementById('renderResult').innerHTML = `
+    <div class="card" style="border-color:var(--green)">
+      <div style="font-size:15px;font-weight:500;color:var(--green)">✅ 文档生成成功</div>
+      <p style="margin:8px 0;font-size:13px">保存路径: ${data.doc_path}</p>
+      <p style="font-size:13px;color:var(--text-dim)">会话 ID: ${data.session_id}</p>
+      <p style="font-size:13px;color:var(--text-dim)">已清理上传文件：文档 ${cleanup.documents.length} 个，图片 ${cleanup.images.length} 张</p>
+      <div class="btn-group">
+        <a class="btn btn-primary" href="/api/download?path=${encodeURIComponent(data.doc_path)}">⬇ 下载文档</a>
+      </div>
+    </div>`;
+}
+
+// ── History ──
+async function loadHistory() {
+  const el = document.getElementById('historyContent');
+  try {
+    const res = await fetch('/api/history');
+    const data = await res.json();
+    const list = data.history;
+    if (!list.length) { el.innerHTML = '<span style="color:var(--text-dim)">暂无记录</span>'; return; }
+
+    let html = '<table><thead><tr><th>时间</th><th>文档</th><th>章节</th><th>会话</th></tr></thead><tbody>';
+    list.forEach(w => {
+      html += `<tr><td>${w.created_at}</td><td>${w.document_title}</td><td>${w.section_count}</td><td style="font-size:12px;color:var(--text-dim)">${w.session_id}</td></tr>`;
+    });
+    html += '</tbody></table>';
+    el.innerHTML = html;
+  } catch(e) { el.innerHTML = '<span style="color:var(--red)">加载失败</span>'; }
+}
+
+
+// ── Init ──
+refreshFiles();
+loadTemplates();
+loadHistory();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+docxtpl
+fastapi
+langchain-core
+langchain-openai
+numpy
+pydantic
+python-docx
+python-dotenv
+python-multipart
+scikit-learn
+serpapi
+uvicorn
